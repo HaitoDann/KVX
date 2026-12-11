@@ -10,6 +10,8 @@ test = true
 bench = false
 
 [dependencies]
+limine = "0.6"
+spin = { version = "0.10", default-features = false, features = ["spin_mutex"] }
 
 [lints]
 workspace = true
