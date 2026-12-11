@@ -9,4 +9,4 @@ json-target-spec = true
 
 [target.x86_64-kvx]
 # `cargo test` / `cargo run` hand the kernel ELF to our host runner.
-runner = "../target/release/kvx-runner run-elf"
+runner = "../target/release/kvx-runner cargo-runner"
