@@ -1,0 +1,74 @@
+# KVX CI. Third-party actions are pinned by commit SHA (tags can be moved).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: fmt, clippy, host tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-check-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: make check
+
+  qemu:
+    name: kernel tests under QEMU (${{ matrix.fw }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        fw: [bios, uefi]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install QEMU, xorriso, OVMF
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 xorriso ovmf
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-qemu-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      # The Limine cache is keyed on the lock file. It is not trusted: the
+      # runner re-verifies every SHA-256 before use and refetches on mismatch.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/limine
+          key: limine-${{ hashFiles('tools/limine.lock') }}
+      - run: make limine
+      - run: make test FW=${{ matrix.fw }}
+        env:
+          KVX_TEST_TIMEOUT: "30" # no KVM on hosted runners: slower boots
+      - name: Selfcheck (failures and hangs are reported)
+        if: matrix.fw == 'bios'
+        run: make selfcheck
+      - name: Upload QEMU logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qemu-logs-${{ matrix.fw }}
+          path: |
+            target/x86_64-kvx/**/*.qemu.log
+            qemu.log
+          if-no-files-found: ignore
