@@ -1,0 +1,12 @@
+# Applies when cargo is run from kernel/ (the Makefile does so).
+[build]
+target = "../targets/x86_64-kvx.json"
+
+[unstable]
+build-std = ["core", "compiler_builtins", "alloc"]
+build-std-features = ["compiler-builtins-mem"]
+json-target-spec = true
+
+[target.x86_64-kvx]
+# `cargo test` / `cargo run` hand the kernel ELF to our host runner.
+runner = "../target/release/kvx-runner run-elf"
