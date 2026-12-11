@@ -6,6 +6,8 @@ target = "../targets/x86_64-kvx.json"
 build-std = ["core", "compiler_builtins", "alloc"]
 build-std-features = ["compiler-builtins-mem"]
 json-target-spec = true
+# Build tests with panic=abort too, so core is not built twice.
+panic-abort-tests = true
 
 [target.x86_64-kvx]
 # `cargo test` / `cargo run` hand the kernel ELF to our host runner.

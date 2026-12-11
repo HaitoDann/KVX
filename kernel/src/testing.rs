@@ -18,6 +18,7 @@ use core::fmt::Write;
 
 /// Something runnable as a test, named after its Rust path.
 pub trait Testable {
+    /// Run the test, reporting START/PASS on the serial port.
     fn run(&self);
 }
 

@@ -8,7 +8,7 @@ KERNEL  := target/x86_64-kvx/$(PROFILE)/kvx-kernel
 CARGO_PROFILE := $(if $(filter release,$(PROFILE)),--release,)
 export KVX_FIRMWARE := $(FW)
 
-.PHONY: all build iso run debug test check limine limine-hashes clean runner
+.PHONY: all build iso run debug test selfcheck check limine limine-hashes clean runner
 
 all: build
 
@@ -38,6 +38,10 @@ debug: build runner
 # Kernel tests under QEMU (cargo hands each test ELF to the runner).
 test: runner
 	cd kernel && cargo test $(CARGO_PROFILE)
+
+# Prove that a failing test and a hung test are both reported (and named).
+selfcheck: runner
+	$(RUNNER) selfcheck
 
 # Host-side checks: formatting, lints, unit tests of portable crates.
 check:

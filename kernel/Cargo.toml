@@ -4,10 +4,24 @@ edition.workspace = true
 license.workspace = true
 version.workspace = true
 
+[lib]
+doctest = false # doc-tests would run on the host, not under QEMU
+bench = false
+
 [[bin]]
 name = "kvx-kernel"
-test = true
+test = false # the kernel binary has no tests of its own; see lib + tests/
 bench = false
+
+[[test]]
+name = "should_panic"
+harness = false
+
+[features]
+# Deliberately broken tests, used by `kvx-runner selfcheck` to prove that the
+# test chain reports a failure and names a hung test. Never enable otherwise.
+selfcheck-fail = []
+selfcheck-hang = []
 
 [dependencies]
 limine = "0.6"

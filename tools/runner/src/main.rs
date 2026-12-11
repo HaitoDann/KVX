@@ -10,7 +10,8 @@
 //! run   [--uefi] <kernel>       boot interactively (serial on stdio)
 //! debug [--uefi] <kernel>       boot paused with a gdb stub, attach gdb
 //! test  [--uefi] <kernel>       boot a test kernel, enforce timeouts, map exit code
-//! cargo-runner <kernel>         used by `cargo test`/`cargo run` (test if under deps/)
+//! cargo-runner <kernel>         used by `cargo test`/`cargo run` (test binaries are tested)
+//! selfcheck                     prove that a failing / hung kernel test is reported
 //! ```
 //!
 //! Environment: `KVX_FIRMWARE=uefi` (same as `--uefi`), `KVX_TEST_TIMEOUT`
@@ -61,8 +62,9 @@ fn real_main() -> Result {
         ["run", kernel] => run(Path::new(kernel), fw, false),
         ["debug", kernel] => run(Path::new(kernel), fw, true),
         ["test", kernel] => test(Path::new(kernel), fw),
+        ["selfcheck"] => selfcheck(),
         ["cargo-runner", kernel, ..] => {
-            if kernel.contains("/deps/") {
+            if is_test_binary(Path::new(kernel)) {
                 test(Path::new(kernel), fw)
             } else {
                 run(Path::new(kernel), fw, false)
@@ -73,6 +75,14 @@ fn real_main() -> Result {
             file!()
         )),
     }
+}
+
+/// Cargo names test executables `<name>-<16 hex digit hash>`, while the
+/// kernel built by `cargo build`/`cargo run` is plain `kvx-kernel`.
+fn is_test_binary(path: &Path) -> bool {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    name.rsplit_once('-')
+        .is_some_and(|(_, h)| h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 // ---------------------------------------------------------------- paths
@@ -92,6 +102,23 @@ fn build_dir() -> PathBuf {
 
 fn cmd(program: &str) -> Command {
     Command::new(program)
+}
+
+/// Run a command quietly; show its output only if it fails.
+fn quiet(mut c: Command) -> Result {
+    let o = c
+        .output()
+        .map_err(|e| format!("cannot run {:?}: {e}", c.get_program()))?;
+    if o.status.success() {
+        Ok(())
+    } else {
+        eprint!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        );
+        Err(format!("{:?} failed with {}", c.get_program(), o.status))
+    }
 }
 
 fn status(mut c: Command) -> Result {
@@ -256,10 +283,10 @@ fn build_iso(kernel: &Path, out: &Path) -> Result {
         .arg(&staging)
         .arg("-o")
         .arg(out);
-    status(x)?;
+    quiet(x)?;
     let mut b = cmd(limine.join("limine").to_str().unwrap());
     b.args(["bios-install", "--quiet"]).arg(out);
-    status(b)
+    quiet(b)
 }
 
 // ---------------------------------------------------------------- QEMU
@@ -436,5 +463,57 @@ fn test(kernel: &Path, fw: Firmware) -> Result {
              triple fault? see {}",
             kernel.with_extension("qemu.log").display()
         )),
+    }
+}
+
+/// Run deliberately broken kernel tests and check that the chain reports
+/// them precisely. Guards against a runner bug turning failures into passes.
+fn selfcheck() -> Result {
+    let cases = [
+        (
+            "selfcheck-fail",
+            "FAILED in kvx_kernel::tests::selfcheck_deliberate_failure",
+        ),
+        (
+            "selfcheck-hang",
+            "TIMEOUT: test `kvx_kernel::tests::selfcheck_deliberate_hang`",
+        ),
+    ];
+    for (feature, expected) in cases {
+        eprintln!("kvx-runner: selfcheck {feature}: expecting `{expected}`");
+        let out = cmd("cargo")
+            .current_dir(root().join("kernel"))
+            .args(["test", "--lib", "--features", feature])
+            .env("KVX_TEST_TIMEOUT", "3")
+            .output()
+            .map_err(|e| format!("cargo: {e}"))?;
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        if out.status.success() {
+            return Err(format!("selfcheck {feature}: tests PASSED but must fail"));
+        }
+        if !stderr.contains(expected) {
+            return Err(format!(
+                "selfcheck {feature}: `{expected}` not reported:\n{stderr}"
+            ));
+        }
+        eprintln!("kvx-runner: selfcheck {feature}: ok");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recognises_test_binaries() {
+        assert!(is_test_binary(Path::new(
+            "/t/deps/kvx_kernel-0892b5e915870e40"
+        )));
+        assert!(is_test_binary(Path::new(
+            "/t/out/basic_boot-0123456789abcdef"
+        )));
+        assert!(!is_test_binary(Path::new("/t/debug/kvx-kernel")));
+        assert!(!is_test_binary(Path::new("/t/debug/kvx-kernel-deadbeef")));
     }
 }

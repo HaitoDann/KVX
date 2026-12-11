@@ -6,6 +6,7 @@ use super::port::Port32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
+/// Status reported to QEMU by [`exit`].
 pub enum ExitCode {
     /// QEMU status 33.
     Success = 0x10,

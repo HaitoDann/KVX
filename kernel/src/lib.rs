@@ -4,6 +4,8 @@
 //! under `tests/` are thin binaries that link it, so tests run the real
 //! boot path under QEMU.
 #![no_std]
+#![cfg_attr(test, no_main)]
+#![warn(missing_docs)]
 #![feature(custom_test_frameworks)]
 #![test_runner(crate::testing::run_tests)]
 #![reexport_test_harness_main = "test_main"]
@@ -39,5 +41,19 @@ mod tests {
     #[test_case]
     fn trivial_assertion() {
         assert_eq!(1 + 1, 2);
+    }
+
+    #[cfg(feature = "selfcheck-fail")]
+    #[test_case]
+    fn selfcheck_deliberate_failure() {
+        panic!("deliberate failure (selfcheck)");
+    }
+
+    #[cfg(feature = "selfcheck-hang")]
+    #[test_case]
+    fn selfcheck_deliberate_hang() {
+        loop {
+            core::hint::spin_loop();
+        }
     }
 }
