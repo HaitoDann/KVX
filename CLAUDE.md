@@ -37,15 +37,20 @@ Tout le reste (pilotes, FS, réseau, affichage) vit en espace utilisateur.
 - Toute décision de conception non triviale → entrée dans `docs/JOURNAL.md`.
 - Chaque incrément : démarre sous QEMU **et** possède au moins un test automatisé.
 
-## Commandes (cibles prévues en phase 0)
-| Commande        | Effet                                                        |
-|-----------------|--------------------------------------------------------------|
-| `make build`    | Compile le noyau (cible `x86_64-kvx`)                         |
-| `make iso`      | Construit l'image ISO bootable avec Limine                   |
-| `make run`      | Lance QEMU (série sur stdio)                                 |
-| `make test`     | Compile le noyau en mode test, exécute sous QEMU, code de sortie via isa-debug-exit |
-| `make check`    | fmt + clippy + tests unitaires hôte des crates portables      |
-| `make clean`    | Nettoie                                                      |
+## Commandes
+| Commande          | Effet                                                        |
+|-------------------|--------------------------------------------------------------|
+| `make build`      | Compile le noyau (cible `x86_64-kvx`)                         |
+| `make iso`        | ISO hybride BIOS+UEFI dans `build/kvx.iso`                    |
+| `make run`        | QEMU, série sur stdio (`FW=uefi` pour OVMF), Ctrl-A X        |
+| `make debug`      | QEMU `-s -S` + gdb, série dans `build/serial.log`             |
+| `make test`       | Tests noyau sous QEMU (`FW=uefi` possible)                    |
+| `make selfcheck`  | Vérifie que les échecs/blocages de tests sont détectés        |
+| `make check`      | fmt + clippy + tests unitaires hôte                           |
+| `make clean`      | Nettoie                                                      |
+
+Le Makefile reste mince : toute logique non triviale va dans `tools/runner`.
+Limine : `tools/limine.lock` (commit + SHA-256), jamais de binaire non vérifié.
 
 ## Arborescence (cible)
 ```
