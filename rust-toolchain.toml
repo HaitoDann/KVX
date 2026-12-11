@@ -1,0 +1,5 @@
+[toolchain]
+# Pinned nightly: build-std and custom_test_frameworks are nightly-only.
+channel = "nightly-2026-12-01"
+components = ["rust-src", "llvm-tools", "clippy", "rustfmt"]
+profile = "minimal"

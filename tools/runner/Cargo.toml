@@ -1,0 +1,11 @@
+[package]
+name = "kvx-runner"
+description = "Host tool: fetch Limine, build ISOs, run/test KVX under QEMU"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

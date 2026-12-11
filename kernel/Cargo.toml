@@ -1,0 +1,15 @@
+[package]
+name = "kvx-kernel"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[[bin]]
+name = "kvx-kernel"
+test = true
+bench = false
+
+[dependencies]
+
+[lints]
+workspace = true

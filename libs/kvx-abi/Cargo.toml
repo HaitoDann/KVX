@@ -1,0 +1,9 @@
+[package]
+name = "kvx-abi"
+description = "KVX kernel/userspace ABI definitions (portable, host-testable)"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[lints]
+workspace = true
